@@ -20,10 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -40,7 +40,10 @@ fun Modifier.tvClickable(
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "focusScale")
     val color = MaterialTheme.colorScheme.primary
     return this
-        .scale(scale)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .background(if (focused) color.copy(alpha = 0.25f).compositeOver(containerColor) else containerColor, shape)
         .border(if (focused) 3.dp else 0.dp, if (focused) color else Color.Transparent, shape)
         .combinedClickable(

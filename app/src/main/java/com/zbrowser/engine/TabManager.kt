@@ -1,6 +1,7 @@
 package com.zbrowser.engine
 
 import com.zbrowser.data.prefs.SettingsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,12 +34,12 @@ data class TabState(
 
 @Singleton
 class TabManager @Inject constructor(
-    provider: GeckoRuntimeProvider,
+    private val provider: GeckoRuntimeProvider,
     private val adBlock: AdBlock,
     private val settings: SettingsRepository,
 ) {
 
-    private val runtime = provider.runtime
+    private val runtime get() = provider.runtime
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var nextId = 1
 
@@ -52,21 +53,32 @@ class TabManager @Inject constructor(
     val fullscreen: StateFlow<Boolean> = _fullscreen
 
     private val pending = mutableMapOf<Int, String>()
+    private val started = CompletableDeferred<Unit>()
+    private var launched = false
 
     private val current: TabState? get() = _tabs.value.firstOrNull { it.id == _currentTabId.value }
 
-    init {
+    fun start() {
+        if (launched) return
+        launched = true
+        adBlock.start()
         scope.launch {
             adBlock.ready.await()
-            val urls = settings.openTabs.first().take(MAX_TABS)
-            val index = settings.currentTabIndex.first()
-            urls.forEach { newTab(it) }
-            if (_tabs.value.isEmpty()) newTab()
-            _tabs.value.getOrNull(index)?.let { selectTab(it.id) }
+            try {
+                val urls = settings.openTabs.first().take(MAX_TABS)
+                val index = settings.currentTabIndex.first()
+                urls.forEach { openTab(it) }
+                if (_tabs.value.isEmpty()) openTab()
+                _tabs.value.getOrNull(index)?.let { selectTab(it.id) }
+            } finally {
+                started.complete(Unit)
+            }
         }
     }
 
-    fun newTab(url: String = HOME_URL): Boolean {
+    fun newTab(url: String = HOME_URL): Boolean = started.isCompleted && openTab(url)
+
+    private fun openTab(url: String = HOME_URL): Boolean {
         if (_tabs.value.size >= MAX_TABS) return false
         val session = GeckoSession()
         addTab(session, url)
@@ -89,7 +101,7 @@ class TabManager @Inject constructor(
         }
         pending.remove(id)
         tab.session.close()
-        if (remaining.isEmpty()) newTab()
+        if (remaining.isEmpty()) openTab()
         persist()
     }
 
@@ -105,9 +117,10 @@ class TabManager @Inject constructor(
 
     fun load(input: String) {
         val text = input.trim()
-        val session = current?.session
-        if (text.isEmpty() || session == null) return
+        if (text.isEmpty()) return
         scope.launch {
+            started.await()
+            val session = current?.session ?: return@launch
             val target = when {
                 SCHEME.containsMatchIn(text) -> text
                 text.contains('.') && !text.contains(' ') -> "https://$text"

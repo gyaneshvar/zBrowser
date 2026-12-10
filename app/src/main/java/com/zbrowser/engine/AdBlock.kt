@@ -19,12 +19,12 @@ import javax.inject.Singleton
 
 @Singleton
 class AdBlock @Inject constructor(
-    provider: GeckoRuntimeProvider,
+    private val provider: GeckoRuntimeProvider,
     private val settings: SettingsRepository,
 ) {
 
-    private val runtime = provider.runtime
-    private val controller = runtime.webExtensionController
+    private val runtime get() = provider.runtime
+    private val controller get() = runtime.webExtensionController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var action: WebExtension.Action? = null
     private var applying = false
@@ -54,7 +54,7 @@ class AdBlock @Inject constructor(
             createPopup()
     }
 
-    init {
+    fun start() {
         controller.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
             { extension ->
                 if (extension == null) {

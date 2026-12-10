@@ -139,25 +139,23 @@ fun BrowserScreen(viewModel: BrowserViewModel = hiltViewModel(), update: UpdateV
         }
         Box(modifier = Modifier.fillMaxSize()) {
             val current = tab
-            if (current != null) {
-                if (current.isHome) {
-                    HomeScreen()
-                } else {
-                    LaunchedEffect(Unit) { cursorView?.requestFocus() }
-                    AndroidView(
-                        factory = { CursorGeckoContainer(it).also { container -> cursorView = container } },
-                        update = { container ->
-                            container.bind(current.session)
-                            container.fullscreen = fullscreen
-                            container.onExitTop = { if (!fullscreen) backFocus.requestFocus() }
-                        },
-                        onRelease = {
-                            it.release()
-                            if (cursorView === it) cursorView = null
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            if (current == null || current.isHome) {
+                HomeScreen()
+            } else {
+                LaunchedEffect(Unit) { cursorView?.requestFocus() }
+                AndroidView(
+                    factory = { CursorGeckoContainer(it).also { container -> cursorView = container } },
+                    update = { container ->
+                        container.bind(current.session)
+                        container.fullscreen = fullscreen
+                        container.onExitTop = { if (!fullscreen) backFocus.requestFocus() }
+                    },
+                    onRelease = {
+                        it.release()
+                        if (cursorView === it) cursorView = null
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }

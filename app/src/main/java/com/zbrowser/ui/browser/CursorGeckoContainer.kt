@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import org.mozilla.geckoview.GeckoSession
@@ -29,30 +30,15 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
         }
 
     private val density = resources.displayMetrics.density
-    private val size = 24 * density
-    private val arrow = Path().apply {
-        moveTo(0f, 0f)
-        lineTo(0f, 17f)
-        lineTo(4.5f, 13f)
-        lineTo(7.5f, 20f)
-        lineTo(10.5f, 18.5f)
-        lineTo(7.5f, 12f)
-        lineTo(13f, 12f)
-        close()
-    }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-        color = Color.BLACK
-    }
-    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val cursor = CursorView(context, density)
 
     private var cursorX = 0f
     private var cursorY = 0f
     private var placed = false
     private var visibleCursor = true
     private var pressed = false
+    private var lastHover = 0L
+    private var hoverPending = false
     private var scrollY = 0
     private var ignoredKey = -1
     private var heldSince = 0L
@@ -65,12 +51,13 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
     private val frame = Runnable { step() }
     private val hide = Runnable {
         visibleCursor = false
-        invalidate()
+        cursor.visibility = INVISIBLE
     }
 
     init {
         isFocusable = true
         addView(geckoView, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(cursor, LayoutParams(cursor.extent, cursor.extent))
     }
 
     fun bind(session: GeckoSession) {
@@ -109,6 +96,12 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
             cursorX = cursorX.coerceIn(0f, w.toFloat())
             cursorY = cursorY.coerceIn(0f, h.toFloat())
         }
+        moveCursor()
+    }
+
+    private fun moveCursor() {
+        cursor.translationX = cursorX - cursor.pad
+        cursor.translationY = cursorY - cursor.pad
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -136,10 +129,10 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
         if (isClick) {
             if (down && event.repeatCount == 0) {
                 pressed = true
-                invalidate()
+                cursor.setPressedState(true)
             } else if (!down && pressed) {
                 pressed = false
-                invalidate()
+                cursor.setPressedState(false)
                 tap()
             }
             return true
@@ -164,7 +157,10 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
 
     private fun step() {
         if (!hasFocus()) held.clear()
-        if (held.isEmpty()) return
+        if (held.isEmpty()) {
+            if (hoverPending) hover()
+            return
+        }
         val now = SystemClock.uptimeMillis()
         val dt = min(now - lastFrame, 50L)
         lastFrame = now
@@ -190,8 +186,8 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
         if (newX != cursorX || newY != cursorY) {
             cursorX = newX
             cursorY = newY
-            hover()
-            invalidate()
+            moveCursor()
+            if (now - lastHover >= HOVER_INTERVAL) hover() else hoverPending = true
         }
         postOnAnimation(frame)
     }
@@ -216,6 +212,8 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
 
     private fun hover() {
         val now = SystemClock.uptimeMillis()
+        lastHover = now
+        hoverPending = false
         val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_MOVE, cursorX, cursorY, 0)
         event.source = InputDevice.SOURCE_MOUSE
         geckoView.dispatchGenericMotionEvent(event)
@@ -236,7 +234,7 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
 
     private fun show() {
         visibleCursor = true
-        invalidate()
+        cursor.visibility = VISIBLE
         scheduleHide()
     }
 
@@ -245,25 +243,8 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
         if (fullscreen) postDelayed(hide, 4000)
     }
 
-    override fun dispatchDraw(canvas: Canvas) {
-        super.dispatchDraw(canvas)
-        if (!visibleCursor) return
-        val scale = size / 20f * if (pressed) 0.75f else 1f
-        fill.color = if (pressed) 0xFF8AB4F8.toInt() else Color.WHITE
-        outline.strokeWidth = 1.5f / scale * density
-        canvas.save()
-        canvas.translate(cursorX, cursorY)
-        canvas.scale(scale, scale)
-        canvas.save()
-        canvas.translate(1.5f, 1.5f)
-        canvas.drawPath(arrow, shadow)
-        canvas.restore()
-        canvas.drawPath(arrow, fill)
-        canvas.drawPath(arrow, outline)
-        canvas.restore()
-    }
-
     private companion object {
+        const val HOVER_INTERVAL = 100L
         val DIRECTIONS = setOf(
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -275,5 +256,55 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_BUTTON_A,
         )
+    }
+}
+
+private class CursorView(context: Context, private val density: Float) : View(context) {
+
+    private val size = 24 * density
+    private val scale = size / 20f
+    val pad = 2 * density
+    val extent = (24 * scale + 2 * pad).toInt()
+
+    private val arrow = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(0f, 17f)
+        lineTo(4.5f, 13f)
+        lineTo(7.5f, 20f)
+        lineTo(10.5f, 18.5f)
+        lineTo(7.5f, 12f)
+        lineTo(13f, 12f)
+        close()
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        color = Color.BLACK
+    }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private var pressedState = false
+
+    init {
+        setLayerType(LAYER_TYPE_HARDWARE, null)
+    }
+
+    fun setPressedState(value: Boolean) {
+        pressedState = value
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val s = if (pressedState) scale * 0.75f else scale
+        fill.color = if (pressedState) 0xFF8AB4F8.toInt() else Color.WHITE
+        outline.strokeWidth = 1.5f / s * density
+        canvas.translate(pad, pad)
+        canvas.scale(s, s)
+        canvas.save()
+        canvas.translate(1.5f, 1.5f)
+        canvas.drawPath(arrow, shadow)
+        canvas.restore()
+        canvas.drawPath(arrow, fill)
+        canvas.drawPath(arrow, outline)
     }
 }

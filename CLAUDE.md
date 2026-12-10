@@ -6,7 +6,7 @@ Ad-blocking web browser for Android TV (personal project, sideloaded, public rep
 
 - JDK 21: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`
 - Android SDK: `/opt/homebrew/share/android-commandlinetools` (set in git-ignored `local.properties`). compileSdk 37.2, which GeckoView 162 requires (zTube is on 37.1). minSdk 26, targetSdk 36.
-- Build: `./gradlew assembleArmv7Debug assembleArm64Debug -q` → `app/build/outputs/apk/<armv7|arm64>/debug/zBrowser-<version>-<abi>.apk`. Always use the wrapper.
+- Build: `./gradlew assembleArmv7Release assembleArm64Release -q` → `app/build/outputs/apk/<armv7|arm64>/release/zBrowser-<version>-<abi>.apk`. Always use the wrapper.
 - One product flavor per ABI (`armv7`, `arm64`), each pulling its own `geckoview-<abi>` artifact from `maven.mozilla.org` (repo declared in `settings.gradle.kts`). The APK rename in `androidComponents.onVariants` casts to the internal `VariantOutputImpl`, so it may break on an AGP upgrade.
 - `packaging.jniLibs.useLegacyPackaging = true` keeps `libxul.so` compressed; without it the APK grows by about 60 MB.
 - Dependency versions live only in `gradle/libs.versions.toml`. To update GeckoView, read the `<release>` in `https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/maven-metadata.xml`.
@@ -44,7 +44,7 @@ APKs are signed with the debug key `~/.android/debug.keystore` on this Mac, the 
 ## Release process
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. `./gradlew assembleArmv7Debug assembleArm64Debug -q`.
+2. `./gradlew assembleArmv7Release assembleArm64Release -q`.
 3. `gh release create v<version> <armv7 apk> <arm64 apk> --repo gyaneshvar/zBrowser --target main --title "zBrowser <version>" --notes-file <notes> --latest`.
 4. Check both download links return a valid APK (starts with `PK`).
 
