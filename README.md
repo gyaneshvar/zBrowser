@@ -21,7 +21,7 @@ Requires **Android 8.0 (API 26)** or newer. Updates install over the previous ve
 
 | | |
 |---|---|
-| **Ad blocking** | uBlock Origin, on by default. Blocks ad requests, hides leftover ad boxes, and handles YouTube ads |
+| **Ad blocking** | uBlock Origin, on by default. Blocks ad requests, hides leftover ad boxes, and handles YouTube ads. Filter lists are bundled and refreshed with each zBrowser release, so keep the app updated |
 | **Per-site toggle** | The shield button opens uBlock's panel, where the power button turns blocking off for the current site |
 | **Remote cursor** | Arrow keys move a pointer (it speeds up while held), OK clicks, and the page scrolls when the pointer hits an edge. Press Up at the top of the page to reach the toolbar |
 | **Bookmarks** | The home screen is a grid of big tiles; the star in the toolbar adds or removes the current page |
@@ -38,14 +38,14 @@ Requirements: JDK 21, Android SDK (compileSdk 37.2, build-tools 36).
 git clone <this-repo-url>
 cd zBrowser
 echo "sdk.dir=/path/to/android/sdk" > local.properties
-./gradlew assembleArmv7Debug assembleArm64Debug
+./gradlew assembleArmv7Release assembleArm64Release
 ```
 
-APKs are written to `app/build/outputs/apk/<armv7|arm64>/debug/`. To install on a TV, turn on network debugging in its developer options, then:
+APKs are written to `app/build/outputs/apk/<armv7|arm64>/release/`. To install on a TV, turn on network debugging in its developer options, then:
 
 ```bash
 adb connect <tv-ip>:5555
-adb install -r app/build/outputs/apk/armv7/debug/zBrowser-<version>-armeabi-v7a.apk
+adb install -r app/build/outputs/apk/armv7/release/zBrowser-<version>-armeabi-v7a.apk
 ```
 
 The APKs are about 120 MB, most of which is the Gecko engine itself.

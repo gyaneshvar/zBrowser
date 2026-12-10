@@ -2,15 +2,11 @@ package com.zbrowser.ui.update
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +20,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.zbrowser.ui.components.DialogText
 import com.zbrowser.ui.components.TvButton
+import com.zbrowser.ui.components.ZDialog
 
 @Composable
 fun UpdateHost(viewModel: UpdateViewModel) {
@@ -39,32 +37,29 @@ fun UpdateHost(viewModel: UpdateViewModel) {
     val current = release
     if (current != null) {
         val downloadFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { downloadFocus.requestFocus() }
-        AlertDialog(
-            onDismissRequest = viewModel::later,
-            title = { Text("Update available") },
-            text = {
+        ZDialog(
+            title = "Update available",
+            onDismiss = viewModel::later,
+            initialFocus = downloadFocus,
+            body = {
                 Column {
-                    Text("zBrowser ${current.version} is available (you have ${viewModel.currentVersion}).")
+                    DialogText("zBrowser ${current.version} is available (you have ${viewModel.currentVersion}).")
                     if (current.notes.isNotEmpty()) {
-                        Column(Modifier.padding(top = 12.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
-                            Text(current.notes)
+                        Column(Modifier.padding(top = 12.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+                            DialogText(current.notes)
                         }
                     }
                 }
             },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvButton("Later", onClick = viewModel::later)
-                    TvButton("Download", modifier = Modifier.focusRequester(downloadFocus), onClick = {
-                        val started = runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current.downloadUrl)))
-                        }.isSuccess
-                        if (!started) viewModel.openInBrowser(current.downloadUrl)
-                        viewModel.dismiss()
-                    })
-                }
-            },
-        )
+        ) {
+            TvButton("Later", onClick = viewModel::later)
+            TvButton("Download", primary = true, modifier = Modifier.focusRequester(downloadFocus), onClick = {
+                val started = runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current.downloadUrl)))
+                }.isSuccess
+                if (!started) viewModel.openInBrowser(current.downloadUrl)
+                viewModel.dismiss()
+            })
+        }
     }
 }

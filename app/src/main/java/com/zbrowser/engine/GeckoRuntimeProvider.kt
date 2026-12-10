@@ -18,6 +18,9 @@ class GeckoRuntimeProvider @Inject constructor(
             context,
             GeckoRuntimeSettings.Builder()
                 .consoleOutput(false)
+                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_LIGHT)
+                .fissionEnabled(false)
+                .extensionsProcessEnabled(true)
                 .configFilePath(writeConfig())
                 .build(),
         )
@@ -33,6 +36,12 @@ class GeckoRuntimeProvider @Inject constructor(
         const val CONFIG = """prefs:
   browser.sessionhistory.max_total_viewers: 0
   browser.cache.memory.capacity: 16384
+  dom.ipc.processCount: 1
+  dom.ipc.keepProcessesAlive.web: 0
+  dom.ipc.processPrelaunch.enabled: false
+  image.mem.surfacecache.max_size_kb: 32768
+  javascript.options.mem.nursery.max_kb: 16384
+  gfx.webrender.software: true
 """
     }
 }

@@ -56,6 +56,7 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
 
     init {
         isFocusable = true
+        geckoView.coverUntilFirstPaint(COVER_COLOR)
         addView(geckoView, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(cursor, LayoutParams(cursor.extent, cursor.extent))
     }
@@ -245,6 +246,7 @@ class CursorGeckoContainer(context: Context) : FrameLayout(context) {
 
     private companion object {
         const val HOVER_INTERVAL = 100L
+        const val COVER_COLOR = 0xFFEEF1F5.toInt()
         val DIRECTIONS = setOf(
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,

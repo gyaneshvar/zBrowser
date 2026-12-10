@@ -84,7 +84,7 @@ const hiddenSettingsDefault = {
     popupPanelOrientation: 'unset',
     requestJournalProcessPeriod: 1000,
     requestStatsDisabled: false,
-    selfieDelayInSeconds: 53,
+    selfieDelayInSeconds: 86400,
     strictBlockingBypassDuration: 120,
     toolbarWarningTimeout: 60,
     trustedListPrefixes: 'ublock-',
@@ -103,7 +103,7 @@ if ( vAPI.webextFlavor.soup.has('devbuild') ) {
 const userSettingsDefault = {
     advancedUserEnabled: false,
     alwaysDetachLogger: true,
-    autoUpdate: true,
+    autoUpdate: false,
     cloudStorageEnabled: false,
     cnameUncloakEnabled: true,
     collapseBlocked: true,

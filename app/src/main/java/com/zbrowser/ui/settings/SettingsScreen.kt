@@ -10,10 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -29,16 +26,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zbrowser.data.prefs.SEARCH_ENGINES
+import com.zbrowser.ui.components.DialogText
 import com.zbrowser.ui.components.TvButton
+import com.zbrowser.ui.components.ZDialog
 import com.zbrowser.ui.components.tvClickable
+import com.zbrowser.ui.theme.ZAccent
+import com.zbrowser.ui.theme.ZBg
+import com.zbrowser.ui.theme.ZDanger
+import com.zbrowser.ui.theme.ZInk
+import com.zbrowser.ui.theme.ZInkSecondary
 import com.zbrowser.ui.update.UpdateViewModel
 
 @Composable
@@ -60,80 +65,88 @@ fun SettingsScreen(update: UpdateViewModel, onDismiss: () -> Unit, viewModel: Se
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 64.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("Settings", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
+        Surface(modifier = Modifier.fillMaxSize(), color = ZBg) {
+            Column(modifier = Modifier.padding(horizontal = 48.dp, vertical = 27.dp)) {
+                Text("Settings", style = MaterialTheme.typography.titleLarge, color = ZInk)
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(modifier = Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsRow(
+                            modifier = Modifier.focusRequester(firstFocus),
+                            onClick = { viewModel.setAdblockEnabled(!adblockEnabled) },
+                        ) {
+                            RowLabel("Ad blocker", Modifier.weight(1f))
+                            Switch(checked = adblockEnabled, onCheckedChange = null)
+                        }
 
-                SettingsRow(
-                    modifier = Modifier.focusRequester(firstFocus),
-                    onClick = { viewModel.setAdblockEnabled(!adblockEnabled) },
-                ) {
-                    Text("Ad blocker", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                    Switch(checked = adblockEnabled, onCheckedChange = null)
-                }
+                        SectionTitle("Privacy")
+                        SettingsRow(onClick = { confirmClear = true }) {
+                            RowLabel("Clear browsing data", Modifier.weight(1f), ZDanger)
+                        }
 
-                SectionTitle("Search engine")
-                SEARCH_ENGINES.forEach { engine ->
-                    SettingsRow(onClick = { viewModel.setSearchEngine(engine.template) }) {
-                        Text(engine.name, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        RadioButton(selected = engine.template == searchEngine, onClick = null)
+                        SectionTitle("About")
+                        SettingsRow(onClick = { if (!checkingUpdate) update.checkNow() }) {
+                            RowLabel("zBrowser ${update.currentVersion}", Modifier.weight(1f))
+                            Text(
+                                if (checkingUpdate) "Checking..." else "Check for updates",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ZAccent,
+                            )
+                        }
+                        Text(
+                            "uBlock Origin ${ublockVersion ?: "not loaded"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ZInkSecondary,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionTitle("Search engine", first = true)
+                        SEARCH_ENGINES.forEach { engine ->
+                            SettingsRow(onClick = { viewModel.setSearchEngine(engine.template) }) {
+                                RowLabel(engine.name, Modifier.weight(1f))
+                                RadioButton(selected = engine.template == searchEngine, onClick = null)
+                            }
+                        }
                     }
                 }
-
-                SectionTitle("Privacy")
-                SettingsRow(onClick = { confirmClear = true }) {
-                    Text("Clear browsing data", color = MaterialTheme.colorScheme.onSurface)
-                }
-
-                SectionTitle("About")
-                SettingsRow(onClick = { if (!checkingUpdate) update.checkNow() }) {
-                    Text(
-                        "zBrowser ${update.currentVersion}",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(if (checkingUpdate) "Checking..." else "Check for updates", color = MaterialTheme.colorScheme.primary)
-                }
-                Text(
-                    "uBlock Origin ${ublockVersion ?: "not loaded"}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
 
     if (confirmClear) {
         val cancelFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { cancelFocus.requestFocus() }
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear browsing data?") },
-            text = { Text("Cookies, site storage and cache are removed. Bookmarks and settings are kept.") },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvButton("Cancel", modifier = Modifier.focusRequester(cancelFocus), onClick = { confirmClear = false })
-                    TvButton("Clear", onClick = {
-                        confirmClear = false
-                        viewModel.clearBrowsingData { success ->
-                            val message = if (success) "Browsing data cleared" else "Could not clear browsing data"
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                        }
-                    })
+        ZDialog(
+            title = "Clear browsing data?",
+            onDismiss = { confirmClear = false },
+            initialFocus = cancelFocus,
+            body = { DialogText("Cookies, site storage and cache are removed. Bookmarks and settings are kept.") },
+        ) {
+            TvButton("Cancel", modifier = Modifier.focusRequester(cancelFocus), onClick = { confirmClear = false })
+            TvButton("Clear", danger = true, onClick = {
+                confirmClear = false
+                viewModel.clearBrowsingData { success ->
+                    val message = if (success) "Browsing data cleared" else "Could not clear browsing data"
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
-            },
-        )
+            })
+        }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(12.dp))
-    Text(text, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+private fun SectionTitle(text: String, first: Boolean = false) {
+    if (!first) Spacer(Modifier.height(8.dp))
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.5.sp),
+        color = ZInkSecondary,
+    )
+}
+
+@Composable
+private fun RowLabel(text: String, modifier: Modifier, color: Color = ZInk) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = color, modifier = modifier)
 }
 
 @Composable
@@ -145,12 +158,9 @@ private fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .tvClickable(
-                shape = RoundedCornerShape(16.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                onClick = onClick,
-            )
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .height(48.dp)
+            .tvClickable(radius = 12.dp, onClick = onClick)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }

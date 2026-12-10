@@ -14,6 +14,9 @@ interface BookmarkDao {
     @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE url = :url)")
     fun existsByUrl(url: String): Flow<Boolean>
 
+    @Query("SELECT COUNT(*) FROM bookmarks")
+    suspend fun count(): Int
+
     @Insert
     suspend fun insert(bookmark: Bookmark)
 

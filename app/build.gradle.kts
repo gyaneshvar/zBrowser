@@ -17,8 +17,8 @@ android {
         applicationId = "com.zbrowser"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -52,6 +52,12 @@ android {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // The default pattern skips "_*" folders, which drops uBlock Origin's _locales and makes Gecko reject it.
+        ignoreAssetsPatterns.clear()
+        ignoreAssetsPatterns.addAll(listOf("!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "!CVS", "!thumbs.db", "!picasa.ini", "!*~"))
     }
 
     buildFeatures {

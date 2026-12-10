@@ -23,7 +23,8 @@ Single module `app/`, package `com.zbrowser`, Hilt everywhere, Compose + Materia
 - `ui/home` — bookmarks grid. `ui/tabs` — tab switcher. `ui/settings` — ad-block switch, search engine, clear data, versions.
 - `ui/components` — TV focus helpers (`tvClickable`, `TvButton`, `TvIconButton`), `AddressField` (shows read-only until OK so the TV keyboard doesn't pop up on focus), voice input.
 - `data/db` — Room `ZBrowserDatabase` (`bookmarks`). `data/prefs` — DataStore `SettingsRepository`, `SearchEngines`. `data/update` — GitHub release update checker, ported from zTube; it picks the asset matching `BuildConfig.ABI`.
-- `MainActivity` scales fonts ×1.4 for TV viewing distance.
+- `ui/theme` — light "paper and ink" theme (full `lightColorScheme`, explicit `Typography`). The browsing toolbar is an auto-hiding overlay; the `GeckoView` is full-bleed and never resizes.
+- Startup: `MainActivity` calls `tabManager.start()` after the first frame; the `GeckoRuntime` is created lazily. Only the current tab's `GeckoSession` is opened at launch; other restored tabs open when selected.
 
 ## Rules that are easy to break
 
@@ -31,7 +32,10 @@ Single module `app/`, package `com.zbrowser`, Hilt everywhere, Compose + Materia
 - **Everything must work with a D-pad only.** Every interactive element needs a visible focus state (use `tvClickable`/`TvButton`), and there must be a focus path into and out of every screen. Never let a text field take focus on its own, because that opens the TV keyboard.
 - **Don't clear extension data.** "Clear browsing data" uses `COOKIES | DOM_STORAGES | ALL_CACHES | AUTH_SESSIONS`, not `ClearFlags.ALL`, so uBO's own settings survive.
 - **Verify GeckoView APIs against the sources jar** of the version in the catalog (`geckoview-<abi>-<ver>-sources.jar` next to the aar). Signatures change between versions.
-- **uBO updates:** `scripts/update-ublock.sh <version>` downloads the official Firefox build from `gorhill/uBlock` releases into `app/src/main/assets/extensions/ublock/`. Commit the folder.
+- **uBO updates:** `scripts/update-ublock.sh <version>` downloads the official Firefox build from `gorhill/uBlock` releases into `app/src/main/assets/extensions/ublock/` and re-applies the low-memory patches (some lists off in `assets/assets.json`, `autoUpdate` false and `selfieDelayInSeconds` 86400 in `js/background.js`). Commit the folder.
+- **Filter lists only change in releases.** uBO's auto-update is off on purpose: recompiling lists, and writing its selfie, ran a 900 MB Fire TV Stick out of memory. Refresh uBO and ship a release every 2–4 weeks, or YouTube blocking goes stale.
+- **`_locales` must be packaged.** AAPT's default `ignoreAssetsPatterns` drops `_*` folders, and Gecko then rejects uBO as invalid. `androidResources.ignoreAssetsPatterns` in `app/build.gradle.kts` removes that rule; don't reset it.
+- **Low-RAM settings live in `GeckoRuntimeProvider`:** Fission off, a separate extension process, one content process, software WebRender, and small cache prefs via the YAML config file. Measure on the Fire Stick (`adb shell cat /proc/meminfo`) before changing any of them.
 
 ## Code style
 

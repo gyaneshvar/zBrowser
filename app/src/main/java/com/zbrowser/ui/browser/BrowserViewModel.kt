@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zbrowser.data.db.Bookmark
 import com.zbrowser.data.db.BookmarkDao
+import com.zbrowser.data.prefs.SettingsRepository
 import com.zbrowser.engine.AdBlock
 import com.zbrowser.engine.TabManager
 import com.zbrowser.engine.TabState
@@ -28,7 +29,16 @@ class BrowserViewModel @Inject constructor(
     private val tabManager: TabManager,
     private val adBlock: AdBlock,
     private val bookmarkDao: BookmarkDao,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
+
+    val toolbarHintShown: StateFlow<Boolean?> = settings.toolbarHintShown
+        .map<Boolean, Boolean?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun markToolbarHintShown() {
+        viewModelScope.launch { settings.setToolbarHintShown() }
+    }
 
     val tabs: StateFlow<List<TabState>> = tabManager.tabs
     val fullscreen: StateFlow<Boolean> = tabManager.fullscreen

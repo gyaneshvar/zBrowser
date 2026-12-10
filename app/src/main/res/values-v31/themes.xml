@@ -1,6 +1,10 @@
 <resources>
-    <style name="Theme.ZBrowser" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0B0C</item>
-        <item name="android:windowSplashScreenBackground">#0B0B0C</item>
+    <style name="Theme.ZBrowser" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#EEF1F5</item>
+        <item name="android:windowSplashScreenBackground">#EEF1F5</item>
+        <item name="android:statusBarColor">#EEF1F5</item>
+        <item name="android:navigationBarColor">#EEF1F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

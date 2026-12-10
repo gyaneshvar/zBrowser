@@ -35,6 +35,18 @@ class SettingsRepository @Inject constructor(
 
     val currentTabIndex: Flow<Int> = context.dataStore.data.map { it[CURRENT_TAB_INDEX] ?: 0 }
 
+    val toolbarHintShown: Flow<Boolean> = context.dataStore.data.map { it[TOOLBAR_HINT_SHOWN] ?: false }
+
+    suspend fun setToolbarHintShown() {
+        context.dataStore.edit { it[TOOLBAR_HINT_SHOWN] = true }
+    }
+
+    suspend fun seeded(): Boolean = context.dataStore.data.first()[SEEDED] ?: false
+
+    suspend fun setSeeded() {
+        context.dataStore.edit { it[SEEDED] = true }
+    }
+
     suspend fun setAdblockEnabled(enabled: Boolean) {
         context.dataStore.edit { it[ADBLOCK_ENABLED] = enabled }
     }
@@ -70,6 +82,8 @@ class SettingsRepository @Inject constructor(
     private companion object {
         val ADBLOCK_ENABLED = booleanPreferencesKey("adblockEnabled")
         val SEARCH_ENGINE = stringPreferencesKey("searchEngine")
+        val TOOLBAR_HINT_SHOWN = booleanPreferencesKey("toolbarHintShown")
+        val SEEDED = booleanPreferencesKey("seeded")
         val OPEN_TABS = stringPreferencesKey("openTabs")
         val CURRENT_TAB_INDEX = intPreferencesKey("currentTabIndex")
         val UPDATE_LAST_CHECK_AT = longPreferencesKey("update_last_check_at")

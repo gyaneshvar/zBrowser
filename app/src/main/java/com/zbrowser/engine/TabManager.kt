@@ -53,6 +53,7 @@ class TabManager @Inject constructor(
     val fullscreen: StateFlow<Boolean> = _fullscreen
 
     private val pending = mutableMapOf<Int, String>()
+    private val unopened = mutableSetOf<Int>()
     private val started = CompletableDeferred<Unit>()
     private var launched = false
 
@@ -67,9 +68,16 @@ class TabManager @Inject constructor(
             try {
                 val urls = settings.openTabs.first().take(MAX_TABS)
                 val index = settings.currentTabIndex.first()
-                urls.forEach { openTab(it) }
-                if (_tabs.value.isEmpty()) openTab()
-                _tabs.value.getOrNull(index)?.let { selectTab(it.id) }
+                urls.forEach { restoreTab(it) }
+                if (_tabs.value.isEmpty()) {
+                    openTab()
+                } else {
+                    val tab = _tabs.value.getOrNull(index) ?: _tabs.value.last()
+                    _currentTabId.value = tab.id
+                    openLazy(tab.id)
+                    setActive(tab.id, true)
+                    persist()
+                }
             } finally {
                 started.complete(Unit)
             }
@@ -87,6 +95,25 @@ class TabManager @Inject constructor(
         return true
     }
 
+    private fun restoreTab(url: String) {
+        val session = GeckoSession()
+        val id = nextId++
+        attach(session, id)
+        if (url != HOME_URL) {
+            pending[id] = url
+            unopened += id
+        }
+        _tabs.value += TabState(id = id, session = session, url = url)
+        if (url == HOME_URL) session.open(runtime)
+    }
+
+    private fun openLazy(id: Int) {
+        if (!unopened.remove(id)) return
+        val tab = _tabs.value.firstOrNull { it.id == id } ?: return
+        tab.session.open(runtime)
+        tab.session.loadUri(tab.url)
+    }
+
     fun closeTab(id: Int) {
         val tab = _tabs.value.firstOrNull { it.id == id } ?: return
         val index = _tabs.value.indexOf(tab)
@@ -96,10 +123,12 @@ class TabManager @Inject constructor(
             _fullscreen.value = false
             if (remaining.isNotEmpty()) {
                 _currentTabId.value = remaining[minOf(index, remaining.size - 1)].id
+                openLazy(_currentTabId.value)
                 setActive(_currentTabId.value, true)
             }
         }
         pending.remove(id)
+        unopened.remove(id)
         tab.session.close()
         if (remaining.isEmpty()) openTab()
         persist()
@@ -111,6 +140,7 @@ class TabManager @Inject constructor(
         _fullscreen.value = false
         setActive(_currentTabId.value, false)
         _currentTabId.value = id
+        openLazy(id)
         setActive(id, true)
         persist()
     }
@@ -164,6 +194,7 @@ class TabManager @Inject constructor(
 
     private fun setActive(id: Int, active: Boolean) {
         val tab = _tabs.value.firstOrNull { it.id == id } ?: return
+        if (id in unopened) return
         runtime.webExtensionController.setTabActive(tab.session, active)
     }
 

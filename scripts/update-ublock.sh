@@ -14,9 +14,34 @@ trap 'rm -rf "$tmp"' EXIT
 
 gh release download "$version" --repo gorhill/uBlock --pattern '*.firefox.signed.xpi' --dir "$tmp"
 
-rm -rf "$dest"
-mkdir -p "$dest"
-unzip -q "$tmp"/*.xpi -d "$dest"
+staged="$tmp/ublock"
+mkdir -p "$staged"
+unzip -q "$tmp"/*.xpi -d "$staged"
 
-grep -q '"uBlock0@raymondhill.net"' "$dest/manifest.json"
+python3 - "$staged/assets/assets.json" <<'PY'
+import json, sys
+
+path = sys.argv[1]
+keep = {
+    "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-unbreak",
+    "ublock-quick-fixes", "easylist", "easyprivacy",
+}
+with open(path) as f:
+    assets = json.load(f)
+for key, asset in assets.items():
+    if asset.get("content") == "filters" and "off" not in asset and key not in keep:
+        asset["off"] = True
+with open(path, "w") as f:
+    json.dump(assets, f, indent="\t", ensure_ascii=False)
+    f.write("\n")
+PY
+
+sed -i.bak -e 's/^    autoUpdate: true,$/    autoUpdate: false,/' -e 's/^    selfieDelayInSeconds: 53,$/    selfieDelayInSeconds: 86400,/' "$staged/js/background.js"
+rm "$staged/js/background.js.bak"
+grep -q '^    autoUpdate: false,$' "$staged/js/background.js"
+grep -q '^    selfieDelayInSeconds: 86400,$' "$staged/js/background.js"
+
+grep -q '"uBlock0@raymondhill.net"' "$staged/manifest.json"
+rm -rf "$dest"
+mv "$staged" "$dest"
 echo "uBlock Origin $version installed into $dest"
